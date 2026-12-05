@@ -64,8 +64,10 @@ processResources {
     }
 }
 
-tasks.register('deployPlugin', Copy) {
-    dependsOn jar
-    from(tasks.jar)
-    into(serverPluginsDir)
+if (project.hasProperty('serverPluginsDir')) {
+    tasks.register('deployPlugin', Copy) {
+        dependsOn jar
+        from(tasks.jar)
+        into(serverPluginsDir)
+    }
 }

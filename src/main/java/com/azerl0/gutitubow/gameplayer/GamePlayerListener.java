@@ -41,7 +41,10 @@ public class GamePlayerListener implements Listener {
 
         GamePlayerShootEvent gamePlayerShootEvent = new GamePlayerShootEvent(gamePlayer, player, GamePlayerShootEvent.ShootReason.DEFAULT, projectile.getLocation(), projectile.getVelocity(), event.getForce(), projectile);
         Bukkit.getPluginManager().callEvent(gamePlayerShootEvent);
-        if (event.isCancelled()) return;
+        if (event.isCancelled() || gamePlayerShootEvent.isCancelled()) {
+            event.setCancelled(true);
+            return;
+        }
 
         gamePlayer.removeArrow(1);
     }

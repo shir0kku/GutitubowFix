@@ -1,5 +1,5 @@
 name: Gutitubow
-version: "1.1.0"
+version: "1.1.0-fix"
 main: com.azerl0.gutitubow.Gutitubow
 api-version: "26.3"
 bootstrapper: com.azerl0.gutitubow.GutitubowBootstrap

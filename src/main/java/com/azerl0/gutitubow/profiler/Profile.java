@@ -35,14 +35,14 @@ public class Profile {
     }
 
     public void setName(Component displayName, ProfileChangeReason reason) {
-        ProfileChangeReason topLevelReason = getTopLevelSkinChangeReason();
+        ProfileChangeReason topLevelReason = getTopLevelNameChangeReason();
         names.put(reason, displayName);
         if (topLevelReason == null || reason.getLevel() >= topLevelReason.getLevel()) updateName();
     }
 
     public void resetName(ProfileChangeReason reason) {
-        ProfileChangeReason topLevelReason = getTopLevelSkinChangeReason();
-        skins.remove(reason);
+        ProfileChangeReason topLevelReason = getTopLevelNameChangeReason();
+        names.remove(reason);
         if (topLevelReason == null || reason.getLevel() >= topLevelReason.getLevel()) updateName();
     }
 

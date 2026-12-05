@@ -206,6 +206,10 @@ public final class Gutitubow extends JavaPlugin {
         return game;
     }
 
+    public EntityFlagManager getFlagManager() {
+        return flagManager;
+    }
+
     public GutitubowEntityManager getGutitubowEntityManager() {
         return gutitubowManagers.getGutitubowEntityManager();
     }

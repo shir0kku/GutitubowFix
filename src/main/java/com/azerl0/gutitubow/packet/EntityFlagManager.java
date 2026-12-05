@@ -22,18 +22,18 @@ import java.util.UUID;
 
 public class EntityFlagManager {
     private final JavaPlugin plugin;
+    // クライアント側へ追加付与している差分フラグ（例: 0x40 発光）のみを保持する
     private final Map<UUID, Map<UUID, Byte>> clientSideFlags = new HashMap<>();
     private final BukkitTask resendTask;
 
     public EntityFlagManager(JavaPlugin plugin) {
         this.plugin = plugin;
 
-
         resendTask = new BukkitRunnable() {
             @Override
             public void run() {
-                for (Player onliePlayer : Bukkit.getOnlinePlayers()) {
-                    resendFlags(onliePlayer);
+                for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
+                    resendFlags(onlinePlayer);
                 }
             }
         }.runTaskTimer(plugin, 15L, 1L);
@@ -46,59 +46,56 @@ public class EntityFlagManager {
         );
 
         UUID entityUUID = target.getUniqueId();
-        byte current = map.getOrDefault(entityUUID, getCurrentFlag(target));
-        byte newFlags = (byte) (current | flag);
+        byte currentExtra = map.getOrDefault(entityUUID, (byte) 0);
+        byte newExtra = (byte) (currentExtra | flag);
 
-        map.put(entityUUID, newFlags);
-        sendFlagPacket(viewer, target, newFlags);
+        map.put(entityUUID, newExtra);
+        sendFlagPacket(viewer, target, (byte) (getCurrentFlag(target) | newExtra));
     }
 
     public void removeFlag(Player viewer, Entity target, byte flag) {
-        Map<UUID, Byte> map = clientSideFlags.computeIfAbsent(
-                viewer.getUniqueId(),
-                k -> new HashMap<>()
-        );
-
+        Map<UUID, Byte> map = clientSideFlags.get(viewer.getUniqueId());
         UUID entityUUID = target.getUniqueId();
-        byte current = map.getOrDefault(entityUUID, getCurrentFlag(target));
-        byte newFlags = (byte) (current & ~flag);
+        byte newExtra = 0;
 
-        if (newFlags == 0 && target instanceof Player) {
-            map.remove(entityUUID);
-        } else {
-            map.put(entityUUID, newFlags);
+        if (map != null) {
+            byte currentExtra = map.getOrDefault(entityUUID, (byte) 0);
+            newExtra = (byte) (currentExtra & ~flag);
+            if (newExtra == 0) {
+                map.remove(entityUUID);
+                if (map.isEmpty()) {
+                    clientSideFlags.remove(viewer.getUniqueId());
+                }
+            } else {
+                map.put(entityUUID, newExtra);
+            }
         }
-        sendFlagPacket(viewer, target, newFlags);
+        sendFlagPacket(viewer, target, (byte) (getCurrentFlag(target) | newExtra));
     }
 
     public boolean hasFlag(Player viewer, Entity target, byte flag) {
         Map<UUID, Byte> map = clientSideFlags.get(viewer.getUniqueId());
-        if (map == null) return false;
-
-        byte current = map.getOrDefault(target.getUniqueId(), getCurrentFlag(target));
-        return (current & flag) != 0;
+        byte extra = (map != null) ? map.getOrDefault(target.getUniqueId(), (byte) 0) : (byte) 0;
+        byte combined = (byte) (getCurrentFlag(target) | extra);
+        return (combined & flag) != 0;
     }
 
     public byte getFlag(Player viewer, UUID targetUUID) {
         Map<UUID, Byte> map = clientSideFlags.get(viewer.getUniqueId());
-        byte flag = 0;
+        byte base = 0;
 
         Entity entity = Bukkit.getEntity(targetUUID);
         if (entity != null) {
-            flag = getCurrentFlag(entity);
+            base = getCurrentFlag(entity);
         }
-        if (map != null && map.containsKey(targetUUID)) {
-            flag = map.get(targetUUID);
-        }
-
-        return flag;
+        byte extra = (map != null) ? map.getOrDefault(targetUUID, (byte) 0) : (byte) 0;
+        return (byte) (base | extra);
     }
 
     public @NotNull Byte getFlag(Player viewer, Entity target) {
         Map<UUID, Byte> map = clientSideFlags.get(viewer.getUniqueId());
-        if (map == null) return (byte) 0;
-
-        return map.getOrDefault(target.getUniqueId(), getCurrentFlag(target));
+        byte extra = (map != null) ? map.getOrDefault(target.getUniqueId(), (byte) 0) : (byte) 0;
+        return (byte) (getCurrentFlag(target) | extra);
     }
 
     public void removeViewer(Player viewer) {
@@ -112,17 +109,27 @@ public class EntityFlagManager {
         }
     }
 
+    public void clearAll() {
+        clientSideFlags.clear();
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+            for (Player target : Bukkit.getOnlinePlayers()) {
+                if (viewer.getUniqueId().equals(target.getUniqueId())) continue;
+                sendFlagPacket(viewer, target, getCurrentFlag(target));
+            }
+        }
+    }
+
     public void resendFlags(Player viewer) {
         Map<UUID, Byte> map = clientSideFlags.get(viewer.getUniqueId());
-        if (map == null) return;
+        if (map == null || map.isEmpty()) return;
 
         for (Map.Entry<UUID, Byte> entry : map.entrySet()) {
             UUID entityUUID = entry.getKey();
-            byte flags = entry.getValue();
+            byte extraFlags = entry.getValue();
 
             Entity target = findEntityByUUID(viewer, entityUUID);
             if (target != null) {
-                sendFlagPacket(viewer, target, flags);
+                sendFlagPacket(viewer, target, (byte) (getCurrentFlag(target) | extraFlags));
             }
         }
     }
@@ -136,7 +143,6 @@ public class EntityFlagManager {
     public void resendFlag(Player viewer, Entity target) {
         sendFlagPacket(viewer, target, getFlag(viewer, target));
     }
-
 
     @Nullable
     private Entity findEntityByUUID(Player viewer, UUID entityUUID) {
@@ -163,17 +169,22 @@ public class EntityFlagManager {
         byte flags = (byte) 0;
         if (entity.isSneaking()) flags = (byte) (flags | 0x02);
 
-        if (entity instanceof Player player && player.isSprinting() ) flags = (byte) (flags | 0x08);
+        if (entity instanceof Player player && player.isSprinting()) flags = (byte) (flags | 0x08);
 
         if (entity instanceof LivingEntity livingEntity && livingEntity.isSwimming()) flags = (byte) (flags | 0x10);
 
-        if (entity instanceof LivingEntity livingEntity && livingEntity.hasPotionEffect(PotionEffectType.INVISIBILITY)) flags = (byte) (flags | 0x32);
+        // 修正: 0x32 -> 0x20 (Invisible bit = 32 decimal)
+        if (entity instanceof LivingEntity livingEntity && livingEntity.hasPotionEffect(PotionEffectType.INVISIBILITY)) {
+            flags = (byte) (flags | 0x20);
+        }
 
         if (entity.isGlowing()) flags = (byte) (flags | 0x40);
 
-        if (entity instanceof LivingEntity livingEntity && livingEntity.isGliding()) flags = (byte) (flags | 0x128);
+        // 修正: 0x128 (0x28 = Invisible+Sprinting に切り捨てられていた) -> 0x80 (Elytra gliding bit = 128 decimal)
+        if (entity instanceof LivingEntity livingEntity && livingEntity.isGliding()) {
+            flags = (byte) (flags | 0x80);
+        }
 
         return flags;
     }
 }
-

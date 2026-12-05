@@ -158,6 +158,10 @@ public class GamePlayer {
         this.setTotalHit(0);
     }
 
+    public void resetTotalKill() {
+        this.setTotalKill(0);
+    }
+
     public int getArrowReloadTick() {
         return this.playerArrowReloadTick;
     }
@@ -290,11 +294,12 @@ public class GamePlayer {
     private int getArrowItemSlot() {
         Player player = getPlayer();
         if (player == null) return -1;
-        List<Integer> slots = List.of(8, 7, 6, 5, 4, 3, 2, 1, 0, 35, 34, 33, 32, 31, 30, 29, 28, 27);
+        // オフハンド(40)も検索対象に含め、オフハンドに矢があっても正しく消費・管理できるようにする
+        List<Integer> slots = List.of(40, 8, 7, 6, 5, 4, 3, 2, 1, 0, 35, 34, 33, 32, 31, 30, 29, 28, 27);
 
         for (Integer slot : slots) {
             ItemStack item = player.getInventory().getItem(slot);
-            if (item != null && item.getItemMeta().getPersistentDataContainer().has(gutitubowArrowItemKey)) {
+            if (item != null && item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(gutitubowArrowItemKey)) {
                 return slot;
             }
         }
@@ -695,7 +700,8 @@ public class GamePlayer {
         double newAmount = event.getAmount();
 
         if (player.getHealth() + player.getAbsorptionAmount() <= newAmount) {
-            boolean success = game.kill(this, damageSource);
+            // 先に死亡確定させ、onKill で最終キル数を加算してから checkGameOver() を呼ぶ
+            boolean success = game.kill(this, damageSource, false);
             if (success) {
                 if (attacker != null) {
                     GamePlayer attackerGamePlayer = getGame().getGamePlayer(attacker);
@@ -703,6 +709,9 @@ public class GamePlayer {
                     Bukkit.getPluginManager().callEvent(killEvent);
 
                     attackerGamePlayer.onKill(killEvent);
+                }
+                if (!gutitubow.getGutitubowManagers().getDebugManager().isDisableCheckGameOver() && game.isStarted()) {
+                    game.checkGameOver();
                 }
             }
         } else {

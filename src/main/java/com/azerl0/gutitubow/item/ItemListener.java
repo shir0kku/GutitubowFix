@@ -7,10 +7,12 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.Objects;
@@ -67,6 +69,36 @@ public class ItemListener implements Listener {
         }
 
         if (item != null && ItemUtil.isCantMoveItem(item)) {
+            event.setCancelled(true);
+            return;
+        }
+
+        // ホットバー入れ替え（数字キー）やオフハンド入れ替え（Fキー）で移動禁止アイテム（矢など）が移動するのを防止
+        if (event.getWhoClicked() instanceof Player player) {
+            if (event.getHotbarButton() >= 0) {
+                ItemStack hotbarItem = player.getInventory().getItem(event.getHotbarButton());
+                if (hotbarItem != null && ItemUtil.isCantMoveItem(hotbarItem)) {
+                    event.setCancelled(true);
+                    return;
+                }
+            }
+            if (event.getClick() == ClickType.SWAP_OFFHAND) {
+                ItemStack offhand = player.getInventory().getItemInOffHand();
+                if (ItemUtil.isCantMoveItem(offhand)) {
+                    event.setCancelled(true);
+                }
+            }
+        }
+    }
+
+    @EventHandler
+    public void onSwapHand(PlayerSwapHandItemsEvent event) {
+        if (event.isCancelled()) return;
+        if (event.getPlayer().getGameMode() == GameMode.CREATIVE) return;
+
+        ItemStack mainHand = event.getMainHandItem();
+        ItemStack offHand = event.getOffHandItem();
+        if (ItemUtil.isCantMoveItem(mainHand) || ItemUtil.isCantMoveItem(offHand)) {
             event.setCancelled(true);
         }
     }

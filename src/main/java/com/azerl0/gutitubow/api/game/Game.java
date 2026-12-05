@@ -133,6 +133,8 @@ public interface Game {
      */
     boolean kill(@NotNull final GamePlayer gamePlayer, @NotNull final DamageSource damageSource);
 
+    boolean kill(@NotNull final GamePlayer gamePlayer, @NotNull final DamageSource damageSource, boolean checkGameOverAfter);
+
     /**
      * プレイヤーを蘇生する。
      * ログや花火などのエフェクトが伴う

@@ -29,7 +29,11 @@ public class EntityGlowManager {
         Scoreboard scoreboard = scoreboardManager.getScoreboard(viewer);
         Team team = scoreboard.getEntityTeam(entity);
         if (team == null) {
-            team = scoreboard.registerNewTeam(entity.getScoreboardEntryName());
+            String entryName = entity.getScoreboardEntryName();
+            team = scoreboard.getTeam(entryName);
+            if (team == null) {
+                team = scoreboard.registerNewTeam(entryName);
+            }
         }
         team.addEntity(entity);
         team.color(color);

@@ -241,7 +241,11 @@ public class GameImpl implements Game {
             player.hideBossBar(this.bossBar);
             GamePlayer gamePlayer = gamePlayerManager.getGamePlayer(player);
             gamePlayer.resetFirstElytra();
+            gamePlayer.resetTotalHit();
+            gamePlayer.resetTotalKill();
             gamePlayer.updatePlayerBoard();
+            player.removePotionEffect(PotionEffectType.INVISIBILITY);
+            player.setInvisible(false);
             GameTeam gameTeam = gamePlayer.getTeam();
             if (gameTeam != null) {
                 for (GamePlayer otherGamePlayer : gameTeam.getPlayersWithout(player.getUniqueId())) {
@@ -260,6 +264,7 @@ public class GameImpl implements Game {
                 }
             }
         }
+        gutitubow.getFlagManager().clearAll();
         resetSoloPlayerTeams();
         if (arena != null) {
             arena.getBorder().setCenter(0.0, 0.0);
@@ -670,7 +675,8 @@ public class GameImpl implements Game {
                             .append(Component.text("フェーズを生き延びたため、回復ポーションを入手しました。\n").color(NamedTextColor.GREEN))
                     );
                 } else {
-                    player.setHealth(player.getHealth() + 2.0);
+                    double maxHp = Objects.requireNonNull(player.getAttribute(Attribute.MAX_HEALTH)).getValue();
+                    player.setHealth(Math.min(maxHp, player.getHealth() + 2.0));
                     player.sendMessage(Component.text("\n[!]").color(NamedTextColor.GOLD)
                             .append(Component.text("フェーズを生き延びたため、体力が回復しました。\n").color(NamedTextColor.GREEN))
                     );
@@ -705,18 +711,20 @@ public class GameImpl implements Game {
 
     @Override
     public boolean kill(@NotNull GamePlayer gamePlayer, @NotNull DamageSource damageSource) {
+        return kill(gamePlayer, damageSource, true);
+    }
+
+    @Override
+    public boolean kill(@NotNull GamePlayer gamePlayer, @NotNull DamageSource damageSource, boolean checkGameOverAfter) {
         GamePlayerDeathEvent deathEvent = new GamePlayerDeathEvent(gamePlayer, damageSource);
         Bukkit.getPluginManager().callEvent(deathEvent);
         if (deathEvent.isCancelled()) return false;
 
         alivePlayers.remove(gamePlayer);
-        if (!deathOrder.contains(gamePlayer)) {
-            deathOrder.remove(gamePlayer);
-            deathOrder.add(gamePlayer);
-        }
+        deathOrder.remove(gamePlayer);
+        deathOrder.add(gamePlayer);
 
-        if (!debugManager.isDisableCheckGameOver() && isStarted()) checkGameOver();
-
+        if (checkGameOverAfter && !debugManager.isDisableCheckGameOver() && isStarted()) checkGameOver();
 
         return true;
     }
@@ -856,8 +864,11 @@ public class GameImpl implements Game {
         for (GamePlayer otherGamePlayer : otherPlayers) {
             Player player = otherGamePlayer.getPlayer();
             if (player == null) continue;
+            NamedTextColor otherColor = otherGamePlayer.getTeam() != null
+                    ? otherGamePlayer.getTeam().getTeamColor()
+                    : NamedTextColor.RED;
             rankingComponent = rankingComponent.append(Component.text("\n"));
-            rankingComponent = rankingComponent.append(getRankingPlayerComponent(player, rank, team.getTeamColor()));
+            rankingComponent = rankingComponent.append(getRankingPlayerComponent(player, rank, otherColor));
             rank++;
         }
 

@@ -47,8 +47,8 @@ public class GameMapManager {
     public void deleteMap(String mapId) {
         for (GameMap gameMap : new HashSet<>(gameGameMaps)) {
             if (mapId.equals(gameMap.getId())) {
-                saveMaps();
                 gameGameMaps.remove(gameMap);
+                saveMaps();
             }
         }
     }
