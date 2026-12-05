@@ -241,9 +241,12 @@ public class CarePackage extends GutitubowEntity {
 
     public void onRemove() {
         removeBalloonEntities();
-        interaction.remove();
-        display.remove();
-        core.remove();
+        if (display != null) {
+            Gutitubow.get().getFlagManager().removeEntity(display);
+            display.remove();
+        }
+        if (interaction != null) interaction.remove();
+        if (core != null) core.remove();
     }
 
     public void onInteract(Player player) {
